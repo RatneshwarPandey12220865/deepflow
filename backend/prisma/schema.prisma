@@ -1,0 +1,103 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+model Workflow {
+  id        String   @id @default(uuid())
+  name      String
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  nodes        WorkflowNode[]
+  edges        WorkflowEdge[]
+  executions   Execution[]
+  vectorChunks VectorChunk[]
+}
+
+model WorkflowNode {
+  id         String   @id @default(uuid())
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  // client-facing node id used inside the graph JSON (stable across edits)
+  nodeKey String
+
+  type   String // trigger | condition | action | delay | llm | agent | embed | retrieve | human_review
+  label  String
+  config Json
+  posX   Float  @default(0)
+  posY   Float  @default(0)
+
+  @@unique([workflowId, nodeKey])
+}
+
+model WorkflowEdge {
+  id         String   @id @default(uuid())
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  sourceNodeKey String
+  targetNodeKey String
+  // for condition nodes: "true" | "false"; null for unconditional edges
+  branch        String?
+}
+
+model Execution {
+  id         String   @id @default(uuid())
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  status    String   @default("pending") // pending | running | awaiting_approval | succeeded | failed
+  context   Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  logs NodeExecutionLog[]
+}
+
+model NodeExecutionLog {
+  id          String    @id @default(uuid())
+  executionId String
+  execution   Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  nodeKey  String
+  status   String @default("pending") // pending | running | awaiting_approval | succeeded | failed | retrying | rejected
+  attempt  Int    @default(0)
+  input    Json?
+  output   Json?
+  error    String?
+
+  // provider + cost/latency tracing, surfaced in the execution tracing view
+  provider         String?
+  tokensPrompt     Int?
+  tokensCompletion Int?
+  latencyMs        Int?
+
+  startedAt DateTime?
+  endedAt   DateTime?
+}
+
+// Chunks embedded by "embed" nodes and queried by "retrieve" nodes (RAG).
+// Similarity search is done via raw SQL (pgvector's <=> operator) since
+// Prisma Client doesn't speak vector types natively.
+model VectorChunk {
+  id         String   @id @default(uuid())
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  namespace String // groups chunks per embed node / logical collection
+  content   String
+  embedding Unsupported("vector(1536)")
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([workflowId, namespace])
+}
