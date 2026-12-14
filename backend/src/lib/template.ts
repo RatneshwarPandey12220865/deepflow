@@ -10,8 +10,22 @@ export function resolveTemplate(input: string, ctx: ExecutionContext): string {
       if (acc && typeof acc === "object") return (acc as Record<string, unknown>)[key];
       return undefined;
     }, base);
-    return value === undefined || value === null ? "" : String(value);
+    return stringify(value);
   });
+}
+
+// Objects and arrays are inlined as JSON (so `{{node_1}}` hands an LLM prompt
+// the whole upstream output) instead of the useless "[object Object]".
+function stringify(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
+  }
+  return String(value);
 }
 
 export function resolveDeep(value: unknown, ctx: ExecutionContext): unknown {
