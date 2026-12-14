@@ -34,7 +34,7 @@
 | 🔁 **Resilient execution** | One BullMQ job per node, exponential-backoff retries, a dead-letter set, and delays scheduled as delayed jobs, not sleeps. |
 | 🛡️ **Graphs validated before they run** | Cycles, dangling edges, duplicate keys, unlabeled condition branches and missing triggers are rejected at save time with readable messages. |
 
-## 🏗️ Architecture
+## 📐 Architecture
 
 ```mermaid
 flowchart LR
