@@ -49,7 +49,7 @@ const emitWorkflowTool: ToolDefinition = {
 
 const SYSTEM_PROMPT = `You turn a plain-language automation description into a workflow graph.
 Node types: trigger (start), condition (branches true/false), action (HTTP call), delay, llm (calls DeepSeek with systemPrompt/userPrompt), agent (tool-calling loop with goal/tools/maxIterations), embed (indexes content into a vector store: namespace/content), retrieve (queries it: namespace/query/topK), human_review (pauses for approval: message/payload).
-Every workflow needs exactly one trigger node. Downstream nodes reference upstream outputs with {{node_key.field}} template syntax, e.g. {{trigger.email_body}} or {{node_1.text}}.
+Every workflow needs exactly one trigger node, and the graph must be acyclic (a DAG). Condition nodes take left/operator/right, where operator is one of eq, neq, contains, gt, lt, gte, lte, exists, and each of their outgoing edges sets branch to "true" or "false". Downstream nodes reference upstream outputs with {{node_key.field}} template syntax, e.g. {{trigger.email_body}} or {{node_1.text}}.
 Always respond by calling emit_workflow with the full graph -- never plain text.`;
 
 export async function generateWorkflowFromPrompt(prompt: string) {
