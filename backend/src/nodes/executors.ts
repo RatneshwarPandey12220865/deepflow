@@ -1,3 +1,4 @@
+import { evaluateCondition, type ConditionOperator } from "../lib/condition";
 import { resolveDeep, resolveTemplate } from "../lib/template";
 import { queryChunks, upsertChunks } from "../lib/vectorStore";
 import { callDeepseek } from "../services/deepseek";
@@ -44,37 +45,20 @@ const actionExecutor: NodeExecutor = {
 
 const conditionExecutor: NodeExecutor = {
   async execute(node: GraphNode, ctx: ExecutionContext): Promise<NodeResult> {
-    const { left, operator, right } = node.config as {
-      left: string;
-      operator: "eq" | "neq" | "contains" | "gt" | "lt";
-      right: string;
+    const { left = "", operator = "eq", right = "" } = node.config as {
+      left?: string;
+      operator?: ConditionOperator;
+      right?: string;
     };
 
-    const resolvedLeft = resolveTemplate(left, ctx);
-    const resolvedRight = resolveTemplate(right, ctx);
+    const resolvedLeft = resolveTemplate(String(left), ctx);
+    const resolvedRight = resolveTemplate(String(right), ctx);
+    const passed = evaluateCondition(resolvedLeft, operator, resolvedRight);
 
-    let passed: boolean;
-    switch (operator) {
-      case "eq":
-        passed = resolvedLeft === resolvedRight;
-        break;
-      case "neq":
-        passed = resolvedLeft !== resolvedRight;
-        break;
-      case "contains":
-        passed = resolvedLeft.includes(resolvedRight);
-        break;
-      case "gt":
-        passed = Number(resolvedLeft) > Number(resolvedRight);
-        break;
-      case "lt":
-        passed = Number(resolvedLeft) < Number(resolvedRight);
-        break;
-      default:
-        throw new Error(`unknown operator ${operator}`);
-    }
-
-    return { output: { passed }, branch: passed ? "true" : "false" };
+    return {
+      output: { passed, left: resolvedLeft, operator, right: resolvedRight },
+      branch: passed ? "true" : "false",
+    };
   },
 };
 
